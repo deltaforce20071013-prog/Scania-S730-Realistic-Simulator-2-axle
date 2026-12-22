@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const MODEL_URL='https://github.com/deltaforce20071013-prog/Scania-S730-Realistic-Simulator-2-axle/releases/download/v1.0.0/scania_s730_2-axle_2016.glb';
+const host=document.querySelector('#game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bb5c8); scene.fog=new THREE.Fog(0x9bb5c8,90,420);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,1000);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x53606a,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2); sun.position.set(-40,80,30); sun.castShadow=true; scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshStandardMaterial({color:0x59645b,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.04;ground.receiveShadow=true;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(18,1000),new THREE.MeshStandardMaterial({color:0x303438,roughness:.95}));road.rotation.x=-Math.PI/2;road.position.y=-.02;scene.add(road);
+for(let z=-490;z<500;z+=18){const line=new THREE.Mesh(new THREE.PlaneGeometry(.18,8),new THREE.MeshBasicMaterial({color:0xe9e4c9}));line.rotation.x=-Math.PI/2;line.position.set(0,.005,z);scene.add(line);}
+const truck=new THREE.Group();scene.add(truck);
+let model=null, wheels=[], speed=0, steer=0, throttle=0, braking=0, gear='N', yaw=0;
+const loader=new GLTFLoader();
+loader.load(MODEL_URL,g=>{
+ model=g.scene; model.scale.setScalar(1); model.position.set(0,0,0); model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(/wheel|tire|shina/i.test(o.name))wheels.push(o);}});
+ truck.add(model);
+ const box=new THREE.Box3().setFromObject(model); const size=box.getSize(new THREE.Vector3()); const center=box.getCenter(new THREE.Vector3());
+ model.position.x-=center.x; model.position.z-=center.z; model.position.y-=box.min.y;
+ // Keep model dimensions intact; adjust only if source export is unusually large/small.
+ const maxDim=Math.max(size.x,size.y,size.z); if(maxDim>18||maxDim<2)model.scale.setScalar(8/maxDim);
+ document.querySelector('#loadText').textContent='Scania yuklandi';
+ finishLoading();
+},xhr=>{if(xhr.total){const p=Math.min(99,Math.round(xhr.loaded/xhr.total*100));document.querySelector('#barFill').style.width=p+'%';document.querySelector('#percent').textContent=p+'%';}},err=>{document.querySelector('#loadText').textContent='Model yuklanmadi. Release havolasini tekshiring.';console.error(err);});
+function finishLoading(){document.querySelector('#barFill').style.width='100%';document.querySelector('#percent').textContent='100%';setTimeout(()=>document.querySelector('#loading').style.display='none',500);}
+const chase=new THREE.Vector3(0,5,11), look=new THREE.Vector3(0,1.8,0);
+const mirrorDefs=[
+ ['mirrorFront',new THREE.Vector3(0,2.7,-3),new THREE.Vector3(0,-.8,-12),58],
+ ['mirrorRight',new THREE.Vector3(1.4,2.5,0),new THREE.Vector3(7,-1,-5),58],
+ ['mirrorLeftMain',new THREE.Vector3(-1.4,2.8,0),new THREE.Vector3(-12,1,8),65],
+ ['mirrorRightMain',new THREE.Vector3(1.4,2.8,0),new THREE.Vector3(12,1,8),65],
+ ['mirrorBlind',new THREE.Vector3(1.5,2.2,1),new THREE.Vector3(8,-.5,1),65]
+];
+const mirrorCameras=mirrorDefs.map(([id,pos,dir,fov])=>{const c=new THREE.PerspectiveCamera(fov,1.65,.1,250);c.userData={id,pos,dir};return c;});
+function updateMirrorCameras(){for(const c of mirrorCameras){const p=c.userData.pos.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw).add(truck.position);const d=c.userData.dir.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);c.position.copy(p);c.lookAt(p.clone().add(d));}}
+function bindHold(id,fn){const el=document.getElementById(id);const on=e=>{e.preventDefault();fn(true)};const off=e=>{e.preventDefault();fn(false)};el.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,off));}
+bindHold('gas',v=>throttle=v?1:0);bindHold('brake',v=>braking=v?1:0);bindHold('left',v=>steer=v?-1:(steer<0?0:steer));bindHold('right',v=>steer=v?1:(steer>0?0:steer));
+document.querySelectorAll('[data-gear]').forEach(b=>b.addEventListener('click',()=>gear=b.dataset.gear));
+let last=performance.now();
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
+ const ratio=gear==='R'?-1:gear==='N'?0:1;const gearMax=gear==='1'?7:gear==='2'?14:gear==='3'?23:gear==='4'?32:gear==='5'?42:gear==='6'?55:gear==='R'?8:0;
+ if(throttle&&ratio)speed+=throttle*10*ratio*dt;else speed*=Math.max(0,1-(braking?4:0.45)*dt);
+ if(braking)speed*=Math.max(0,1-3.5*dt);
+ speed=THREE.MathUtils.clamp(speed,-8,gearMax||55);
+ if(Math.abs(speed)>.15){yaw+=steer*dt*speed*.018;truck.position.x+=Math.sin(yaw)*speed*dt;truck.position.z-=Math.cos(yaw)*speed*dt;truck.rotation.y=yaw;}
+ wheels.forEach(w=>{w.rotation.x+=speed*dt*1.8;});
+ const isFpp=false;const target=truck.position.clone().add(new THREE.Vector3(0,1.6,0));const offset=chase.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);camera.position.copy(truck.position).add(offset);camera.lookAt(target);
+ document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';document.querySelector('#gear').textContent=gear;
+ renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);renderer.clear();renderer.render(scene,camera);
+ updateMirrorCameras();renderer.setScissorTest(true);
+ for(const c of mirrorCameras){const el=document.getElementById(c.userData.id);const r=el.getBoundingClientRect();const x=r.left,y=innerHeight-r.bottom,w=r.width,h=r.height;renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);renderer.clearDepth();renderer.render(scene,c);}
+ renderer.setScissorTest(false);
+}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
