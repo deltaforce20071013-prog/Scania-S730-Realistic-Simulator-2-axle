@@ -19,10 +19,13 @@ const loader=new GLTFLoader();
 loader.load(MODEL_URL,g=>{
  model=g.scene; model.scale.setScalar(1); model.position.set(0,0,0); model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(/wheel|tire|shina/i.test(o.name))wheels.push(o);}});
  truck.add(model);
- const box=new THREE.Box3().setFromObject(model); const size=box.getSize(new THREE.Vector3()); const center=box.getCenter(new THREE.Vector3());
- model.position.x-=center.x; model.position.z-=center.z; model.position.y-=box.min.y;
+ const originalBox=new THREE.Box3().setFromObject(model); const originalSize=originalBox.getSize(new THREE.Vector3()); const center=originalBox.getCenter(new THREE.Vector3());
+ model.position.x-=center.x; model.position.z-=center.z; model.position.y-=originalBox.min.y;
  // Keep model dimensions intact; adjust only if source export is unusually large/small.
- const maxDim=Math.max(size.x,size.y,size.z); if(maxDim>18||maxDim<2)model.scale.setScalar(8/maxDim);
+ const maxDim=Math.max(originalSize.x,originalSize.y,originalSize.z); if(maxDim>18||maxDim<2)model.scale.setScalar(8/maxDim);
+ // Estimate the driver's eye point from the finished model bounds.
+ const cabinBox=new THREE.Box3().setFromObject(model); const cabinSize=cabinBox.getSize(new THREE.Vector3());
+ fppEye.set(cabinBox.min.x+cabinSize.x*0.29, cabinBox.min.y+cabinSize.y*0.70, cabinBox.min.z+cabinSize.z*0.24);
  document.querySelector('#loadText').textContent='Scania yuklandi';
  finishLoading();
 },xhr=>{if(xhr.total){const p=Math.min(99,Math.round(xhr.loaded/xhr.total*100));document.querySelector('#barFill').style.width=p+'%';document.querySelector('#percent').textContent=p+'%';}},err=>{document.querySelector('#loadText').textContent='Model yuklanmadi. Release havolasini tekshiring.';console.error(err);});
