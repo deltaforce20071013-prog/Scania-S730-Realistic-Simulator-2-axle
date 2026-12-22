@@ -78,7 +78,7 @@ loader.load(MODEL_URL,g=>{
  }
  document.querySelector('#loadText').textContent='Scania yuklandi';
  finishLoading();
-},xhr=>{if(xhr.total){const p=Math.min(99,Math.round(xhr.loaded/xhr.total*100));document.querySelector('#barFill').style.width=p+'%';document.querySelector('#percent').textContent=p+'%';}},err=>{document.querySelector('#loadText').textContent='Model yuklanmadi. Release havolasini tekshiring.';console.error(err);});
+},xhr=>{if(xhr.total){const p=Math.min(99,Math.round(xhr.loaded/xhr.total*100));document.querySelector('#barFill').style.width=p+'%';document.querySelector('#percent').textContent=p+'%';}},err=>{const detail=(err&&err.message)?err.message:(err&&err.type)?err.type:String(err||'Noma’lum xato');document.querySelector('#loadText').textContent='GLB xatosi: '+detail;document.querySelector('#percent').textContent='XATO';console.error('GLTFLoader xatosi:',err);});
 function finishLoading(){document.querySelector('#barFill').style.width='100%';document.querySelector('#percent').textContent='100%';setTimeout(()=>document.querySelector('#loading').style.display='none',500);}
 const chase=new THREE.Vector3(0,5,11), look=new THREE.Vector3(0,1.8,0);
 const mirrorDefs=[
