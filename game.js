@@ -13,7 +13,7 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshSta
 const road=new THREE.Mesh(new THREE.PlaneGeometry(18,1000),new THREE.MeshStandardMaterial({color:0x303438,roughness:.95}));road.rotation.x=-Math.PI/2;road.position.y=-.02;scene.add(road);
 for(let z=-490;z<500;z+=18){const line=new THREE.Mesh(new THREE.PlaneGeometry(.18,8),new THREE.MeshBasicMaterial({color:0xe9e4c9}));line.rotation.x=-Math.PI/2;line.position.set(0,.005,z);scene.add(line);}
 const truck=new THREE.Group();scene.add(truck);
-let model=null, wheels=[], speed=0, steer=0, throttle=0, braking=0, gear='N', yaw=0;
+let model=null, wheels=[], speed=0, steer=0, throttle=0, braking=0, gear='N', yaw=0;\nlet fppEnabled=false, fppEye=new THREE.Vector3(0,2.2,-2.2), fppLookYaw=0, fppPitch=0, dragPointer=null;
 const loader=new GLTFLoader();
 loader.load(MODEL_URL,g=>{
  model=g.scene; model.scale.setScalar(1); model.position.set(0,0,0); model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(/wheel|tire|shina/i.test(o.name))wheels.push(o);}});
@@ -39,7 +39,7 @@ function updateMirrorCameras(){for(const c of mirrorCameras){const p=c.userData.
 function bindHold(id,fn){const el=document.getElementById(id);const on=e=>{e.preventDefault();fn(true)};const off=e=>{e.preventDefault();fn(false)};el.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,off));}
 bindHold('gas',v=>throttle=v?1:0);bindHold('brake',v=>braking=v?1:0);bindHold('left',v=>steer=v?-1:(steer<0?0:steer));bindHold('right',v=>steer=v?1:(steer>0?0:steer));
 document.querySelectorAll('[data-gear]').forEach(b=>b.addEventListener('click',()=>gear=b.dataset.gear));
-let last=performance.now();
+const viewButton=document.getElementById('viewToggle');\nviewButton.addEventListener('click',()=>{fppEnabled=!fppEnabled;fppLookYaw=0;fppPitch=0;viewButton.textContent=fppEnabled?'TPP':'FPP';});\n// Drag on the game view to look around while in FPP.\nrenderer.domElement.addEventListener('pointerdown',e=>{if(!fppEnabled)return;dragPointer={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);});\nrenderer.domElement.addEventListener('pointermove',e=>{if(!fppEnabled||!dragPointer||dragPointer.id!==e.pointerId)return;const dx=e.clientX-dragPointer.x,dy=e.clientY-dragPointer.y;dragPointer.x=e.clientX;dragPointer.y=e.clientY;fppLookYaw-=dx*0.004;fppPitch=THREE.MathUtils.clamp(fppPitch-dy*0.003,-0.55,0.45);});\nfor(const ev of ['pointerup','pointercancel'])renderer.domElement.addEventListener(ev,e=>{if(dragPointer&&dragPointer.id===e.pointerId)dragPointer=null;});\nlet last=performance.now();
 function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
  const ratio=gear==='R'?-1:gear==='N'?0:1;const gearMax=gear==='1'?7:gear==='2'?14:gear==='3'?23:gear==='4'?32:gear==='5'?42:gear==='6'?55:gear==='R'?8:0;
  if(throttle&&ratio)speed+=throttle*10*ratio*dt;else speed*=Math.max(0,1-(braking?4:0.45)*dt);
@@ -47,7 +47,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last
  speed=THREE.MathUtils.clamp(speed,-8,gearMax||55);
  if(Math.abs(speed)>.15){yaw+=steer*dt*speed*.018;truck.position.x+=Math.sin(yaw)*speed*dt;truck.position.z-=Math.cos(yaw)*speed*dt;truck.rotation.y=yaw;}
  wheels.forEach(w=>{w.rotation.x+=speed*dt*1.8;});
- const isFpp=false;const target=truck.position.clone().add(new THREE.Vector3(0,1.6,0));const offset=chase.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);camera.position.copy(truck.position).add(offset);camera.lookAt(target);
+ if(fppEnabled){\n  const eye=fppEye.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw).add(truck.position);\n  camera.position.copy(eye);\n  const forward=new THREE.Vector3(Math.sin(yaw+fppLookYaw),Math.sin(fppPitch),-Math.cos(yaw+fppLookYaw));\n  camera.lookAt(eye.clone().add(forward));\n }else{const target=truck.position.clone().add(new THREE.Vector3(0,1.6,0));const offset=chase.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);camera.position.copy(truck.position).add(offset);camera.lookAt(target);}
  document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';document.querySelector('#gear').textContent=gear;
  renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);renderer.clear();renderer.render(scene,camera);
  updateMirrorCameras();renderer.setScissorTest(true);
