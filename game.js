@@ -66,6 +66,16 @@ loader.load(MODEL_URL,g=>{
  // Estimate the driver's eye point from the finished model bounds.
  const cabinBox=new THREE.Box3().setFromObject(model); const cabinSize=cabinBox.getSize(new THREE.Vector3());
  fppEye.set(cabinBox.min.x+cabinSize.x*0.29, cabinBox.min.y+cabinSize.y*0.70, cabinBox.min.z+cabinSize.z*0.24);
+ // Set each live mirror camera relative to the loaded truck's measured dimensions.
+ const mw=cabinSize.x, mh=cabinSize.y, ml=cabinSize.z;
+ for(const mc of mirrorCameras){
+  const id=mc.userData.id;
+  if(id==='mirrorFront'){mc.userData.pos.set(0,mh*.62,-ml*.43);mc.userData.dir.set(0,-.72,-1.35);}
+  if(id==='mirrorRight'){mc.userData.pos.set(mw*.52,mh*.59,-ml*.20);mc.userData.dir.set(1.15,-.62,-1.05);}
+  if(id==='mirrorLeftMain'){mc.userData.pos.set(-mw*.53,mh*.68,-ml*.18);mc.userData.dir.set(-1.45,-.04,1.55);}
+  if(id==='mirrorRightMain'){mc.userData.pos.set(mw*.53,mh*.68,-ml*.18);mc.userData.dir.set(1.45,-.04,1.55);}
+  if(id==='mirrorBlind'){mc.userData.pos.set(mw*.53,mh*.54,ml*.06);mc.userData.dir.set(1.1,-.42,1.65);}
+ }
  document.querySelector('#loadText').textContent='Scania yuklandi';
  finishLoading();
 },xhr=>{if(xhr.total){const p=Math.min(99,Math.round(xhr.loaded/xhr.total*100));document.querySelector('#barFill').style.width=p+'%';document.querySelector('#percent').textContent=p+'%';}},err=>{document.querySelector('#loadText').textContent='Model yuklanmadi. Release havolasini tekshiring.';console.error(err);});
@@ -79,7 +89,15 @@ const mirrorDefs=[
  ['mirrorBlind',new THREE.Vector3(1.5,2.2,1),new THREE.Vector3(8,-.5,1),65]
 ];
 const mirrorCameras=mirrorDefs.map(([id,pos,dir,fov])=>{const c=new THREE.PerspectiveCamera(fov,1.65,.1,250);c.userData={id,pos,dir};return c;});
-function updateMirrorCameras(){for(const c of mirrorCameras){const p=c.userData.pos.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw).add(truck.position);const d=c.userData.dir.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);c.position.copy(p);c.lookAt(p.clone().add(d));}}
+function updateMirrorCameras(){
+ for(const c of mirrorCameras){
+  const p=c.userData.pos.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw).add(truck.position);
+  const d=c.userData.dir.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+  c.position.copy(p);c.lookAt(p.clone().add(d));
+  const el=document.getElementById(c.userData.id),r=el.getBoundingClientRect();
+  c.aspect=Math.max(.5,r.width/Math.max(1,r.height));c.updateProjectionMatrix();
+ }
+}
 function bindHold(id,fn){const el=document.getElementById(id);const on=e=>{e.preventDefault();fn(true)};const off=e=>{e.preventDefault();fn(false)};el.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,off));}
 bindHold('gas',v=>throttle=v?1:0);bindHold('brake',v=>braking=v?1:0);bindHold('left',v=>steer=v?-1:(steer<0?0:steer));bindHold('right',v=>steer=v?1:(steer>0?0:steer));
 document.querySelectorAll('[data-gear]').forEach(b=>b.addEventListener('click',()=>gear=b.dataset.gear));
@@ -106,7 +124,12 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last
  document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';document.querySelector('#gear').textContent=gear;
  renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);renderer.clear();renderer.render(scene,camera);
  updateMirrorCameras();renderer.setScissorTest(true);
- for(const c of mirrorCameras){const el=document.getElementById(c.userData.id);const r=el.getBoundingClientRect();const x=r.left,y=innerHeight-r.bottom,w=r.width,h=r.height;renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);renderer.clearDepth();renderer.render(scene,c);}
+ for(const c of mirrorCameras){
+  const el=document.getElementById(c.userData.id),r=el.getBoundingClientRect();
+  if(r.width<2||r.height<2)continue;
+  const x=r.left,y=innerHeight-r.bottom,w=r.width,h=r.height;
+  renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);renderer.clearDepth();renderer.render(scene,c);
+ }
  renderer.setScissorTest(false);
 }
 requestAnimationFrame(animate);
