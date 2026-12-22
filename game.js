@@ -9,9 +9,49 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x53606a,2));
 const sun=new THREE.DirectionalLight(0xffffff,2.2); sun.position.set(-40,80,30); sun.castShadow=true; scene.add(sun);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshStandardMaterial({color:0x59645b,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.04;ground.receiveShadow=true;scene.add(ground);
-const road=new THREE.Mesh(new THREE.PlaneGeometry(18,1000),new THREE.MeshStandardMaterial({color:0x303438,roughness:.95}));road.rotation.x=-Math.PI/2;road.position.y=-.02;scene.add(road);
-for(let z=-490;z<500;z+=18){const line=new THREE.Mesh(new THREE.PlaneGeometry(.18,8),new THREE.MeshBasicMaterial({color:0xe9e4c9}));line.rotation.x=-Math.PI/2;line.position.set(0,.005,z);scene.add(line);}
+// 500 x 500 metre terrain with rolling hills and three connected road surfaces.
+function terrainHeight(x,z){
+ return 1.8*Math.sin(x*.018)*Math.cos(z*.016)
+      +1.1*Math.sin((x+z)*.027)
+      +0.65*Math.cos(x*.043-z*.031);
+}
+const terrainGeo=new THREE.PlaneGeometry(500,500,160,160);
+terrainGeo.rotateX(-Math.PI/2);
+const tp=terrainGeo.attributes.position;
+for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=tp.getZ(i);tp.setY(i,terrainHeight(x,z));}
+terrainGeo.computeVertexNormals();
+const ground=new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({color:0x596b50,roughness:1}));
+ground.receiveShadow=true;scene.add(ground);
+const roadMats={
+ asphalt:new THREE.MeshStandardMaterial({color:0x303438,roughness:.94}),
+ gravel:new THREE.MeshStandardMaterial({color:0x77766b,roughness:1}),
+ dirt:new THREE.MeshStandardMaterial({color:0x806044,roughness:1})
+};
+function buildRoad(points,width,kind){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],terrainHeight(p[0],p[1])+.16,p[1])));
+ const divisions= Math.max(100,points.length*45), verts=[],uv=[],indices=[];
+ for(let i=0;i<=divisions;i++){
+  const t=i/divisions, p=curve.getPoint(t), tangent=curve.getTangent(t).normalize();
+  const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
+  const left=p.clone().addScaledVector(side,width/2),right=p.clone().addScaledVector(side,-width/2);
+  left.y=terrainHeight(left.x,left.z)+.18;right.y=terrainHeight(right.x,right.z)+.18;
+  verts.push(left.x,left.y,left.z,right.x,right.y,right.z);uv.push(0,t*12,1,t*12);
+  if(i<divisions){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
+ const mesh=new THREE.Mesh(geo,roadMats[kind]);mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
+ if(kind==='asphalt'){
+  const marks=[];
+  for(let i=0;i<divisions;i+=18){const p=curve.getPoint(i/divisions),q=curve.getPoint(Math.min(1,(i+8)/divisions));marks.push(p,q);}
+  const lineGeo=new THREE.BufferGeometry().setFromPoints(marks);
+  const line=new THREE.LineSegments(lineGeo,new THREE.LineBasicMaterial({color:0xe9e3c9}));line.position.y=.08;scene.add(line);
+ }
+}
+// Main winding asphalt circuit, a narrower gravel mountain route, and a dirt connector.
+buildRoad([[0,18],[0,-35],[24,-70],[72,-95],[118,-135],[130,-185],[92,-224],[30,-230],[-35,-205],[-92,-165],[-118,-112],[-92,-65],[-42,-32],[0,18]],12,'asphalt');
+buildRoad([[24,-70],[-28,-105],[-88,-105],[-145,-72],[-198,-28],[-218,28],[-190,72]],8,'gravel');
+buildRoad([[72,-95],[112,-48],[164,-12],[194,42],[176,104],[126,150],[62,180],[8,154],[-24,112]],7,'dirt');
+buildRoad([[-92,-65],[-142,-28],[-154,32],[-120,82],[-70,108],[-24,112]],7,'gravel');
 const truck=new THREE.Group();scene.add(truck);
 let model=null, wheels=[], speed=0, steer=0, throttle=0, braking=0, gear='N', yaw=0;
 let fppEnabled=false, fppEye=new THREE.Vector3(0,2.2,-2.2), fppLookYaw=0, fppPitch=0, dragPointer=null;
