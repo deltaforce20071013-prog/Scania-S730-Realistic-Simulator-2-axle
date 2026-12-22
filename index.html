@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Scania S730 Realistic Simulator</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="loading"><div class="load-title">SCANIA S730</div><div id="loadText">Model yuklanmoqda...</div><div class="bar"><div id="barFill"></div></div><div id="percent">0%</div></div>
+<div id="game"></div>
+<div id="top"><span>SCANIA S730</span><span id="speed">0 km/h</span><span id="gear">N</span></div>
+<div id="mirrorFront" class="mirror"><small>CA FRONT DOWN</small></div>
+<div id="mirrorRight" class="mirror"><small>RIGHT DOWN</small></div>
+<div id="mirrorLeftMain" class="mirror"><small>LEFT MAIN</small></div>
+<div id="mirrorRightMain" class="mirror"><small>RIGHT MAIN</small></div>
+<div id="mirrorBlind" class="mirror"><small>BLIND SPOT</small></div>
+<div id="controls">
+ <div class="steer"><button id="left">◀</button><button id="right">▶</button></div>
+ <div class="pedals"><button id="brake">BRAKE</button><button id="gas">GAS</button></div>
+ <div class="gears"><button data-gear="R">R</button><button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button><button data-gear="4">4</button><button data-gear="5">5</button><button data-gear="6">6</button><button data-gear="N">N</button></div>
+</div>
+<div id="hint">Telefonni gorizontal tuting. Gaz va rulni bosib boshqaring.</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
