@@ -89,6 +89,12 @@ const mirrorDefs=[
  ['mirrorBlind',new THREE.Vector3(1.5,2.2,1),new THREE.Vector3(8,-.5,1),65]
 ];
 const mirrorCameras=mirrorDefs.map(([id,pos,dir,fov])=>{const c=new THREE.PerspectiveCamera(fov,1.65,.1,250);c.userData={id,pos,dir};return c;});
+document.querySelectorAll('.mirror').forEach(el=>el.addEventListener('click',()=>{
+ const wasOpen=el.classList.contains('expanded');
+ document.querySelectorAll('.mirror.expanded').forEach(m=>m.classList.remove('expanded'));
+ if(!wasOpen)el.classList.add('expanded');
+}));
+addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.mirror.expanded').forEach(m=>m.classList.remove('expanded'));});
 function updateMirrorCameras(){
  for(const c of mirrorCameras){
   const p=c.userData.pos.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw).add(truck.position);
